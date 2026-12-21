@@ -1,8 +1,7 @@
 from setuptools import setup, find_packages, Extension
 from setuptools.command.build_ext import build_ext
-from distutils.file_util import copy_file
-from distutils.dir_util import mkpath
 from distutils import log
+import glob
 import os
 import subprocess
 import sys
@@ -64,17 +63,28 @@ class ExecutableBuildExt(build_ext):
                     "running '{}' command failed".format(ext.build_cmd)
                 )
 
-        dest_path = self.get_ext_fullpath(ext.name)
-        mkpath(os.path.dirname(dest_path), verbose=self.verbose, dry_run=self.dry_run)
+            if not os.path.exists(exe_fullpath):
+                matches = glob.glob(
+                    os.path.join(
+                        ext.cwd, "_skbuild", "*", "cmake-install", "bin", ext.target
+                    )
+                )
+                if matches:
+                    exe_fullpath = matches[0]
 
-        copy_file(exe_fullpath, dest_path, verbose=self.verbose, dry_run=self.dry_run)
+        dest_path = self.get_ext_fullpath(ext.name)
+        self.mkpath(os.path.dirname(dest_path))
+
+        self.copy_file(exe_fullpath, dest_path)
 
 
 cmdclass["build_ext"] = ExecutableBuildExt
 
 afdko_root_dir = os.path.join("external", "afdko")
-afdko_output_dir = os.path.join(afdko_root_dir, "build", "bin")
-build_release_cmd = f"{sys.executable} setup.py build --build-scripts build/bin"
+afdko_output_dir = os.path.join(
+    afdko_root_dir, "build", "temp", "_skbuild", "cmake-install", "bin"
+)
+build_release_cmd = f"{sys.executable} setup.py build_ext --build-temp build/temp"
 
 tx = Executable(
     "cffsubr.tx",
